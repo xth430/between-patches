@@ -22,13 +22,13 @@ def build_config(args, output):
         if saved.get("dataset_name", expected_dataset) != expected_dataset:
             raise ValueError("The saved model configuration belongs to a different dataset")
         config.model_config = model_from_recipe(saved)
-        expected_method = {"worldrope": "urope_uvd_axial", "rayrope": "rayrope", "urope": "urope", "plucker": "none", "prope": "prope", "xyrope": "rope2d"}[args.method]
-        if config.model_config.pos_enc != expected_method:
+        expected_method = {"harmonic": "urope_uvd_axial", "worldrope": "urope_uvd_axial", "rayrope": "rayrope", "urope": "urope", "plucker": "none", "prope": "prope", "xyrope": "rope2d"}[args.method]
+        if config.model_config.pos_enc != expected_method or config.model_config.urope_source_footprint == (args.method == "harmonic"):
             raise ValueError("--method does not match the saved model configuration")
     config.dataset_name = "realestate10k" if args.dataset == "re10k" else "objaverse"
     config.dataset_batch_scenes = args.batch
     config.dataset_supervise_views = 1
-    config.seed = config.data_seed = 42
+    config.seed = config.data_seed = args.seed
     config.amp = True
     config.amp_dtype = "fp16"
     config.acc = 1
@@ -54,7 +54,8 @@ def build_config(args, output):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset", choices=["re10k", "objaverse"], default="re10k")
-    p.add_argument("--method", choices=["worldrope", "rayrope", "urope", "plucker", "prope", "xyrope"], default="worldrope")
+    p.add_argument("--method", choices=["harmonic", "worldrope", "rayrope", "urope", "plucker", "prope", "xyrope"], default="worldrope")
+    p.add_argument("--seed", type=int, default=42, help="Model and data seed")
     p.add_argument("--model-config", type=Path, help="Saved recipe supplying model architecture only; other launcher arguments remain explicit")
     p.add_argument("--data-root", type=Path, help="Required for RE10K scene/view data; optional for packed Objaverse")
     p.add_argument("--output-dir", type=Path, required=True, help="Fresh output directory")

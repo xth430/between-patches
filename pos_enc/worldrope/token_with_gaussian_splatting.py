@@ -160,6 +160,7 @@ def _prepare_apply_fns_uvd(
     coordinate_mode: str = "uvd_axial",
     uv_axial_freqs: Optional[torch.Tensor] = None,
     depth_axial_freqs: Optional[torch.Tensor] = None,
+    source_footprint: bool = True,
 ) -> Tuple[
     Callable[[torch.Tensor], torch.Tensor],
     Callable[[torch.Tensor], torch.Tensor],
@@ -386,8 +387,12 @@ def _prepare_apply_fns_uvd(
         grad_z = torch.zeros_like(grad_u)
         grad_z[..., 2] = 1.0
         jacobian = torch.stack([grad_u, grad_v, grad_z], dim=-2)
+        # The lateral factors (source-patch extent) are a low-pass that would suppress the 8 and 4 px periods.
         xyz_factors = torch.stack(
-            [depth_factor, lateral_u_factor, lateral_v_factor], dim=-2
+            [depth_factor, lateral_u_factor, lateral_v_factor]
+            if source_footprint
+            else [depth_factor],
+            dim=-2,
         )
         uvd_factors = torch.einsum(
             "bdtoj,bdtlj->bdtlo", jacobian, xyz_factors

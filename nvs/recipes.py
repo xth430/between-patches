@@ -1,8 +1,9 @@
 """Model recipes corresponding to the two preserved paper source snapshots."""
 from nvs.lvsm import LVSMDecoderOnlyModelConfig
+from pos_enc.patch_harmonic import PERIODS_PX
 
 def model_config(method="worldrope", dataset="re10k", resolution=256):
-    if method not in {"worldrope", "rayrope", "urope", "plucker", "prope", "xyrope"}:
+    if method not in {"harmonic", "worldrope", "rayrope", "urope", "plucker", "prope", "xyrope"}:
         raise ValueError(f"Unknown method: {method}")
     if dataset not in {"re10k", "objaverse"}:
         raise ValueError(f"Unknown dataset: {dataset}")
@@ -16,10 +17,13 @@ def model_config(method="worldrope", dataset="re10k", resolution=256):
     config.encoder.layer.dim_feedforward = 1024
     config.encoder.layer.qk_norm = True
     config.ray_encoding = "plucker" if method == "plucker" else "camray"
-    config.pos_enc = {"worldrope": "urope_uvd_axial", "rayrope": "rayrope", "urope": "urope", "plucker": "none", "prope": "prope", "xyrope": "rope2d"}[method]
-    if method == "worldrope":
+    config.pos_enc = {"harmonic": "urope_uvd_axial", "worldrope": "urope_uvd_axial", "rayrope": "rayrope", "urope": "urope", "plucker": "none", "prope": "prope", "xyrope": "rope2d"}[method]
+    if method in {"harmonic", "worldrope"}:
         config.urope_learned_anchor_gaussian_mixture = True
         config.urope_learned_anchor_gmm_learned_means = True
         config.urope_fixed_lateral_footprint_kv = True
+    if method == "harmonic":  # ours: WorldRoPE with patch-harmonic (u, v) frequencies, no source-patch footprint
+        config.urope_uv_periods_px = PERIODS_PX
+        config.urope_source_footprint = False
     config.urope_min_depth, config.urope_max_depth = (2.0, 20.0) if dataset == "re10k" else (0.7, 2.6)
     return config

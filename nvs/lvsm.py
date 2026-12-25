@@ -148,6 +148,9 @@ class LVSMDecoderOnlyModelConfig:
     urope_depth_frequency_max: float = 2.0
     urope_3d_mixed_frequency_min: float = 100.0 ** (-11.0 / 12.0)
     urope_3d_mixed_frequency_max: float = 2.0
+    # (u, v) periods in px, see pos_enc/patch_harmonic.py; () keeps WorldRoPE's frequencies
+    urope_uv_periods_px: Tuple[float, ...] = ()
+    urope_source_footprint: bool = True
 
     # Vanilla RayRoPE parameters (RayRoPE commit a8f0adb).
     rayrope_pos_enc_type: str = "d_pj+0_3d"
@@ -231,6 +234,8 @@ class LVSMDecoderOnlyModel(nn.Module):
                 depth_frequency_max=config.urope_depth_frequency_max,
                 mixed_3d_frequency_min=config.urope_3d_mixed_frequency_min,
                 mixed_3d_frequency_max=config.urope_3d_mixed_frequency_max,
+                uv_periods_px=config.urope_uv_periods_px,
+                source_footprint=config.urope_source_footprint,
             )
         elif config.pos_enc == "rayrope":
             self.attention = RayRoPE_DotProductAttention(

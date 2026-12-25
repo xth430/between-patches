@@ -26,6 +26,7 @@ import torch.nn.functional as F
 from pos_enc.utils.rotary import _init_random_2d_mixed_frequencies, _init_random_2d_mixed_frequencies_range, _init_random_3d_mixed_frequencies_range, _logspace_frequencies
 from pos_enc.urope.multi_head_anchor import _prepare_apply_fns
 from pos_enc.worldrope.token_with_gaussian_splatting import _prepare_apply_fns_uvd
+from pos_enc.patch_harmonic import uv_frequencies
 
 
 class MultiViewRoPEAttention(torch.nn.Module):
@@ -59,6 +60,8 @@ class MultiViewRoPEAttention(torch.nn.Module):
         depth_frequency_max: float = 2.0,
         mixed_3d_frequency_min: float = 100.0 ** (-11.0 / 12.0),
         mixed_3d_frequency_max: float = 2.0,
+        uv_periods_px: Tuple[float, ...] = (),
+        source_footprint: bool = True,
     ):
         super().__init__()
         self.head_dim = head_dim
@@ -135,9 +138,12 @@ class MultiViewRoPEAttention(torch.nn.Module):
                     axial_frequency_count,
                 ),
             )
+            if uv_periods_px:
+                self.uv_axial_freqs.copy_(uv_frequencies(uv_periods_px, image_width / patches_x))
         else:
             self.register_buffer("uv_axial_freqs", None)
             self.register_buffer("depth_axial_freqs", None)
+        self.source_footprint = source_footprint
 
         if self.mixed_frequencies:
             if leaveout_head != 0:
@@ -231,6 +237,7 @@ class MultiViewRoPEAttention(torch.nn.Module):
             coordinate_mode=self.coordinate_mode,
             uv_axial_freqs=self.uv_axial_freqs,
             depth_axial_freqs=self.depth_axial_freqs,
+            source_footprint=self.source_footprint,
             **kwargs,
         )
 
@@ -262,6 +269,7 @@ def multiview_rope_dot_product_attention(
     coordinate_mode: str = "uv",
     uv_axial_freqs: Optional[torch.Tensor] = None,
     depth_axial_freqs: Optional[torch.Tensor] = None,
+    source_footprint: bool = True,
     **kwargs,
 ) -> torch.Tensor:
     """Like F.scaled_dot_product_attention, with URoPE-style ray / image-plane RoPE.
@@ -323,6 +331,7 @@ def multiview_rope_dot_product_attention(
                 "coordinate_mode": coordinate_mode,
                 "uv_axial_freqs": uv_axial_freqs,
                 "depth_axial_freqs": depth_axial_freqs,
+                "source_footprint": source_footprint,
             }
         ),
     )
